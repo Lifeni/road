@@ -3,25 +3,33 @@
   "name": "road",
   "description": "测试用，简单重定向指定链接",
   "private": true,
+  "type": "module",
   "author": {
     "name": "Liang Fengning",
     "email": "liangfengning@foxmail.com"
   },
+  "packageManager": "bun@1.4.2",
   "version": "1.0.0",
   "license": "MIT",
   "scripts": {
     "dev": "wrangler dev src/app.ts",
     "deploy": "wrangler deploy --minify src/app.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write \"src/**/*.{ts,tsx,js}\" \"src/assets/*.webmanifest\" \"test/**/*.ts\" \".github/workflows/*.yml\" vitest.config.ts package.json tsconfig.json",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js}\" \"src/assets/*.webmanifest\" \"test/**/*.ts\" \".github/workflows/*.yml\" vitest.config.ts package.json tsconfig.json"
   },
   "dependencies": {
-    "@nuintun/qrcode": "^5.0.3",
-    "hono": "^4.13.13"
+    "@nuintun/qrcode": "^5.1.0",
+    "hono": "^5.0.2"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261015.1",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "wrangler": "^4.151.0"
   }
 }

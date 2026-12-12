@@ -2,7 +2,6 @@ export interface Props {
   type?: 'ok' | 'error'
   url?: string
   protocol?: string
-  host?: string
 }
 
 export interface ErrorProps {

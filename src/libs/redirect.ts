@@ -1,15 +1,10 @@
 import { Hono } from 'hono'
 import { IndexPage } from '../routers'
 import { ErrorPage } from '../routers/404'
+import type { Env } from '../types'
+import { normalizeTarget } from './target'
 
-// 页面上展示的域名
-const RedirHost = 'iokl.link'
-
-type Bindings = {
-  road: KVNamespace
-  ASSETS: { fetch: (url: string) => Promise<Response> }
-}
-export const redirect = new Hono<{ Bindings: Bindings }>()
+export const redirect = new Hono<{ Bindings: Env }>()
 
 const reserved = [
   'ids',
@@ -18,6 +13,7 @@ const reserved = [
   'robots.txt',
   'favicon.svg',
   'favicon.png',
+  'favicon-192.png',
   'favicon.ico',
   'sw.js',
   'primer.css',
@@ -66,8 +62,7 @@ redirect.get('/manifest.webmanifest', c => {
 })
 
 redirect.get('/', c => {
-  const host = new URL(c.req.url).host
-  return c.html(IndexPage({ host }))
+  return c.html(IndexPage({}))
 })
 
 redirect.get('/ids', async c => {
@@ -89,25 +84,26 @@ redirect.post('/', async c => {
   const rawSlug = String(form.get('slug') ?? '').trim()
   const slug = rawSlug || `${ids}`
   const url = form.get('url')
-  const host = new URL(c.req.url).host
-  const protocol = new URL(c.req.url).protocol
+  const target = typeof url === 'string' ? normalizeTarget(url) : null
+  const requestUrl = new URL(c.req.url)
+  const host = requestUrl.host
+  const protocol = requestUrl.protocol
 
-  if (!isValidSlug(slug) || typeof url !== 'string' || !url)
-    return c.html(IndexPage({ type: 'error', host }))
+  if (!isValidSlug(slug) || !target)
+    return c.html(IndexPage({ type: 'error' }), 400)
   try {
-    await routes.put(slug, url)
+    await routes.put(slug, target)
     if (slug === `${ids}`) await routes.put('ids', slug)
     return c.html(
       IndexPage({
         type: 'ok',
-        host,
-        url: `${RedirHost || host}/${slug}`,
+        url: `${host}/${slug}`,
         protocol,
       }),
     )
   } catch (error) {
     console.error(error)
-    return c.html(IndexPage({ type: 'error', host }))
+    return c.html(IndexPage({ type: 'error' }), 500)
   }
 })
 
@@ -116,17 +112,16 @@ redirect.get('/:slug', async c => {
   if (!isValidSlug(slug)) return c.html(ErrorPage({ code: 403 }), 403)
 
   const routes = c.env?.road
-  let url = await routes.get(slug)
-  if (!url) return c.html(ErrorPage({ code: 404 }), 404)
-  if (!url.startsWith('http://') && !url.startsWith('https://'))
-    url = 'https://' + url
+  const stored = await routes.get(slug)
+  if (!stored) return c.html(ErrorPage({ code: 404 }), 404)
+  const url = normalizeTarget(stored)
+  if (!url) return c.html(ErrorPage({ code: 400 }), 400)
 
   const text =
     c.req.query('text') !== undefined || c.req.query('t') !== undefined
   const json =
     c.req.query('json') !== undefined || c.req.query('j') !== undefined
 
-  console.debug('[Redirect]', slug, '-->', url)
   if (text) return c.text(url)
   if (json) return c.json({ slug, url })
   return c.redirect(url, 302)
@@ -134,7 +129,6 @@ redirect.get('/:slug', async c => {
 
 redirect.delete('/:slug', async c => {
   const slug = c.req.param('slug')
-  const host = new URL(c.req.url).host
   if (!isValidSlug(slug)) return c.html(ErrorPage({ code: 403 }), 403)
 
   const routes = c.env?.road
@@ -143,8 +137,9 @@ redirect.delete('/:slug', async c => {
   if (!url) return c.html(ErrorPage({ code: 404 }), 404)
   try {
     await routes.delete(slug)
-    return c.html(IndexPage({ host }), 200)
+    return c.html(IndexPage({}), 200)
   } catch (error) {
+    console.error(error)
     return c.html(ErrorPage({ code: 500 }), 500)
   }
 })
@@ -152,17 +147,17 @@ redirect.delete('/:slug', async c => {
 // Create/Replace
 redirect.put('/:slug', async c => {
   const slug = c.req.param('slug')
-  const host = new URL(c.req.url).host
   if (!isValidSlug(slug)) return c.html(ErrorPage({ code: 403 }), 403)
 
   const routes = c.env?.road
-  const target = c.req.query('to')
+  const target = normalizeTarget(c.req.query('to') ?? '')
 
   if (!target) return c.html(ErrorPage({ code: 400 }), 400)
   try {
     await routes.put(slug, target)
-    return c.html(IndexPage({ host }), 200)
+    return c.html(IndexPage({}), 200)
   } catch (error) {
+    console.error(error)
     return c.html(ErrorPage({ code: 500 }), 500)
   }
 })
@@ -170,25 +165,26 @@ redirect.put('/:slug', async c => {
 // Update
 redirect.post('/:slug', async c => {
   const slug = c.req.param('slug')
-  const host = new URL(c.req.url).host
   if (!isValidSlug(slug)) return c.html(ErrorPage({ code: 403 }), 403)
 
   const routes = c.env?.road
   const url = await routes.get(slug)
-  const target = c.req.query('to')
+  const target = normalizeTarget(c.req.query('to') ?? '')
 
   if (!url) return c.html(ErrorPage({ code: 404 }), 404)
   if (!target) return c.html(ErrorPage({ code: 400 }), 400)
   try {
     await routes.put(slug, target)
-    return c.html(IndexPage({ host }), 200)
+    return c.html(IndexPage({}), 200)
   } catch (error) {
+    console.error(error)
     return c.html(ErrorPage({ code: 500 }), 500)
   }
 })
 
 redirect.get('/+/:url', async c => {
   const url = c.req.param('url')
+  const target = normalizeTarget(url)
   const routes = c.env?.road
   const ids = (Number(await routes.get('ids')) || 0) + 1
   const host = new URL(c.req.url).host
@@ -196,9 +192,9 @@ redirect.get('/+/:url', async c => {
   const json =
     c.req.query('json') !== undefined || c.req.query('j') !== undefined
 
-  if (!url) return c.html(ErrorPage({ code: 400 }), 400)
+  if (!target) return c.html(ErrorPage({ code: 400 }), 400)
   try {
-    await routes.put(`${ids}`, url)
+    await routes.put(`${ids}`, target)
     await routes.put('ids', `${ids}`)
 
     if (json) return c.json({ url: `${host}/${ids}` })

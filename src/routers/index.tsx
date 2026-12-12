@@ -39,16 +39,25 @@ export const IndexPage = ({ type, url, protocol }: Props) => (
             </a>
           </section>
           <section class="Box-body border-bottom-0">
+            <label class="sr-only" for="url">
+              要跳转的链接地址
+            </label>
             <input
+              id="url"
               class="form-control input-block input-lg mb-2 py-2 f5"
               name="url"
               type="url"
               required
+              maxlength={2048}
               placeholder="要重定向的链接地址 *"
               autofocus
             />
             <section class="pt-1 d-flex flex-items-center">
+              <label class="sr-only" for="slug">
+                自定义后缀，可选
+              </label>
               <input
+                id="slug"
                 class="form-control input-block input-lg mr-2 py-2 f5"
                 name="slug"
                 type="text"

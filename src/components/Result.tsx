@@ -65,6 +65,7 @@ export const QRCode = ({ url, protocol }: Props) => {
       <img
         class="width-full rounded-2"
         src={qrcode.toDataURL(8)}
+        alt={`短链接 ${protocol}//${url} 的二维码`}
         title={`${protocol}//${url}`}
       />
     </article>

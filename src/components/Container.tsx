@@ -26,6 +26,7 @@ const Head: FC = () => (
     <title>随意链接</title>
     <meta name="description" content="测试用，简单重定向指定链接。" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="stylesheet" href="/primer.css" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#a183f4"></meta>
@@ -70,6 +71,7 @@ export const Style = html`
   <style>
     body {
       min-height: 100vh;
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
       font-family:
         Inter,
         -apple-system,
@@ -78,7 +80,15 @@ export const Style = html`
         system-ui,
         'Roboto',
         sans-serif;
-      overflow: overlay;
+    }
+
+    footer {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 10;
+      background-color: var(--bgColor-default);
     }
 
     tt,
@@ -96,12 +106,6 @@ export const Style = html`
     .flash {
       width: 100%;
       max-width: 22rem;
-    }
-
-    footer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
     }
 
     aside {
